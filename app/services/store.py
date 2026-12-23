@@ -32,10 +32,18 @@ CREATE TABLE IF NOT EXISTS chunks (
     UNIQUE (document_id, chunk_index)
 );
 
--- Cosine distance index. Build it after the first bulk load so the lists
--- parameter is chosen against real row counts.
+-- Cosine distance index. HNSW rather than IVFFlat: an IVFFlat index built on
+-- an empty table has empty lists, and with the default single probe a small
+-- library returns no rows at all. HNSW needs no training data.
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_indexes
+                WHERE indexname = 'chunks_embedding_idx' AND indexdef ILIKE '%ivfflat%') THEN
+        DROP INDEX chunks_embedding_idx;
+    END IF;
+END $$;
 CREATE INDEX IF NOT EXISTS chunks_embedding_idx
-    ON chunks USING ivfflat (embedding vector_cosine_ops) WITH (lists = 100);
+    ON chunks USING hnsw (embedding vector_cosine_ops);
 
 CREATE INDEX IF NOT EXISTS chunks_document_id_idx ON chunks (document_id);
 """
