@@ -54,3 +54,15 @@ def test_no_overlap_means_no_answer_rather_than_a_guess():
 def test_no_passages_is_reported_plainly():
     out = ExtractiveAnswerer().answer("Anything?", [])
     assert not out.grounded
+
+
+def test_code_blocks_and_headings_are_not_quoted():
+    text = "# Setup\n\nEmbeddings are stored in PostgreSQL with pgvector.\n\n```sh\ncurl -d '{\"question\":\"Where are embeddings stored?\"}'\n```"
+    out = ExtractiveAnswerer().answer("Where are embeddings stored?", [_passage(0, text)])
+    assert out.text == "Embeddings are stored in PostgreSQL with pgvector. [1]"
+
+
+def test_sentences_repeated_by_chunk_overlap_are_quoted_once():
+    same = "Invoices are due within 30 days of issue."
+    out = ExtractiveAnswerer().answer("When are invoices due?", [_passage(0, same), _passage(1, same)])
+    assert out.text.count(same) == 1

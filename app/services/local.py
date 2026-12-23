@@ -24,6 +24,18 @@ from app.services.types import Retrieved
 
 _WORD = re.compile(r"[a-z0-9]+(?:[.'-][a-z0-9]+)*")
 _SENTENCE = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9\"'(])")
+_FENCE = re.compile(r"```.*?(```|$)", re.S)
+_NOT_PROSE = re.compile(r"^\s*(#|\||[-*+]\s*$|>|\$|curl\b|[{}\[\]])")
+
+
+def sentences(text: str) -> list[str]:
+    """Prose sentences only: code blocks, headings and table rows are skipped."""
+    out = []
+    for block in re.split(r"\n\s*\n", _FENCE.sub("\n\n", text)):
+        lines = [line for line in block.splitlines() if not _NOT_PROSE.match(line)]
+        prose = " ".join(" ".join(lines).split())
+        out.extend(part for part in _SENTENCE.split(prose) if 20 <= len(part) <= 500)
+    return out
 
 # Words too common to say anything about relevance.
 STOPWORDS = frozenset(
@@ -79,11 +91,15 @@ class ExtractiveAnswerer(Answerer):
 
         wanted = set(terms(question))
         scored: list[tuple[float, int, int, str]] = []
+        seen: set[str] = set()
         for n, passage in enumerate(passages, start=1):
-            for position, sentence in enumerate(_SENTENCE.split(passage.text.strip())):
-                sentence = " ".join(sentence.split())
+            for position, sentence in enumerate(sentences(passage.text)):
+                # Overlapping chunks repeat sentences; quote each one once.
+                if sentence in seen:
+                    continue
+                seen.add(sentence)
                 found = wanted & set(terms(sentence))
-                if not found or len(sentence) < 20:
+                if not found:
                     continue
                 # Reward covering more of the question; prefer higher-ranked passages.
                 score = len(found) / len(wanted) + 0.05 / n
