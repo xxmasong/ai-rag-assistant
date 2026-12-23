@@ -1,0 +1,33 @@
+{
+  "name": "Document Q&A",
+  "short_name": "Document Q&A",
+  "description": "Upload a PDF or text file, ask a question, and get an answer whose numbered citations point to the exact passages used.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "hsl(265 26% 7%)",
+  "theme_color": "hsl(265 26% 7%)",
+  "icons": [
+    {
+      "src": "/site/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/site/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/site/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/site/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
