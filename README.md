@@ -13,7 +13,7 @@ python -m pip install -r requirements.txt
 cp .env.example .env
 ```
 
-Set `ANTHROPIC_API_KEY` and `VOYAGE_API_KEY` in `.env`. Check that the configured models are available to your accounts. Once the database is ready, run `uvicorn app.main:app --reload`. The app creates its schema on startup.
+Set `ANTHROPIC_API_KEY` and `VOYAGE_API_KEY` in `.env` to use the hosted models, and check that the configured models are available to your accounts. Without both keys the app starts in local mode (see below). Once the database is ready, run `uvicorn app.main:app --reload`. The app creates its schema on startup, and <http://localhost:8000/> has a page for uploading files and asking questions.
 
 From another terminal in the repository root, upload this file and wait for the document ID and chunk count.
 
@@ -25,6 +25,16 @@ curl http://localhost:8000/ask \
 ```
 
 You can also try the endpoints at <http://localhost:8000/docs>.
+
+## Local mode
+
+With no keys, or with `PROVIDER=local`, nothing leaves the machine. Passages are
+embedded by hashing their words and word pairs into the same 1024-dimension
+column, and the answer is built from the retrieved sentences that share the most
+terms with the question, each cited with its passage number. It matches wording,
+not meaning, so it will not connect "car" with "automobile"; use it to run the
+whole flow without keys, not as a substitute for the models. Vectors from the two
+modes are not comparable, so re-ingest documents after switching.
 
 ## Reading the response
 

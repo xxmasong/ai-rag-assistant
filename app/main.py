@@ -4,8 +4,10 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 
-from anthropic import Anthropic
+from pathlib import Path
+
 from fastapi import Depends, FastAPI, HTTPException, UploadFile, File, Form
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from app.core.config import Settings, get_settings
@@ -13,6 +15,7 @@ from app.services.answerer import Answerer
 from app.services.chunker import chunk_text
 from app.services.embedder import VoyageEmbedder
 from app.services.extract import extract_text
+from app.services.local import ExtractiveAnswerer, HashingEmbedder
 from app.services.store import Store
 
 
@@ -22,10 +25,19 @@ async def lifespan(app: FastAPI):
     store = Store(settings.database_url)
     store.migrate()
     app.state.store = store
-    app.state.embedder = VoyageEmbedder(settings.voyage_api_key, model=settings.embedding_model)
-    app.state.answerer = Answerer(
-        Anthropic(api_key=settings.anthropic_api_key), model=settings.answer_model
-    )
+    if settings.use_hosted:
+        from anthropic import Anthropic
+
+        app.state.embedder = VoyageEmbedder(settings.voyage_api_key, model=settings.embedding_model)
+        app.state.answerer = Answerer(
+            Anthropic(api_key=settings.anthropic_api_key), model=settings.answer_model
+        )
+        app.state.mode = "hosted"
+    else:
+        # Vectors from the two modes are not comparable: re-ingest after switching.
+        app.state.embedder = HashingEmbedder()
+        app.state.answerer = ExtractiveAnswerer()
+        app.state.mode = "local"
     yield
 
 
@@ -52,15 +64,24 @@ class CitationOut(BaseModel):
 
 class AskResponse(BaseModel):
     answer: str
+    mode: str
     grounded: bool
     citations: list[CitationOut]
     passages_considered: int
     usage: dict
 
 
+STATIC = Path(__file__).resolve().parent / "static"
+
+
+@app.get("/", include_in_schema=False)
+def page() -> FileResponse:
+    return FileResponse(STATIC / "index.html")
+
+
 @app.get("/health")
 def health() -> dict:
-    return {"status": "ok"}
+    return {"status": "ok", "mode": app.state.mode}
 
 
 @app.get("/documents")
@@ -117,13 +138,14 @@ def ask(request: AskRequest, settings: Settings = Depends(get_settings)) -> AskR
     passages = app.state.store.search(
         query_vector,
         top_k=request.top_k or settings.top_k,
-        min_score=settings.min_score,
+        min_score=settings.min_score if app.state.mode == "hosted" else settings.local_min_score,
     )[: settings.rerank_keep]
 
     result = app.state.answerer.answer(request.question, passages)
 
     return AskResponse(
         answer=result.text,
+        mode=app.state.mode,
         grounded=result.grounded,
         citations=[CitationOut(**vars(c)) for c in result.citations],
         passages_considered=len(passages),

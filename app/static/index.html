@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Document Q&amp;A</title>
+<style>
+  :root { color-scheme: dark; --bg: hsl(265 26% 7%); --surface: hsl(265 26% 11%); --line: hsl(265 21% 20%); --text: hsl(265 18% 93%); --muted: hsl(265 12% 72%); --accent: hsl(275 70% 72%); --on: hsl(275 50% 9%); }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 400 16px/1.6 Karla, system-ui, sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 40px 20px 80px; display: grid; grid-template-columns: 300px 1fr; gap: 24px; align-items: start; }
+  h1 { grid-column: 1 / -1; margin: 0; font: 400 clamp(1.8rem, 4vw, 2.6rem)/1.1 'Instrument Serif', Georgia, serif; }
+  h1 small { display: block; font: 500 13px/1.4 ui-monospace, monospace; color: var(--muted); margin-top: 8px; }
+  h2 { font-size: 14px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 0 12px; }
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+  .drop { display: grid; place-items: center; text-align: center; min-height: 110px; border: 1px dashed var(--line); border-radius: 10px; color: var(--muted); cursor: pointer; padding: 12px; }
+  .drop.over { border-color: var(--accent); color: var(--text); }
+  ul { list-style: none; padding: 0; margin: 16px 0 0; display: grid; gap: 8px; }
+  li { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
+  li button { background: none; border: 0; color: var(--muted); cursor: pointer; min-height: 32px; }
+  form.ask { display: flex; gap: 10px; }
+  input[type=text] { flex: 1; min-height: 46px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; }
+  button.primary { min-height: 46px; padding: 0 18px; border: 0; border-radius: 10px; background: var(--accent); color: var(--on); font: 600 15px Karla, system-ui; cursor: pointer; }
+  .answer { margin-top: 20px; font-size: 1.08rem; line-height: 1.7; }
+  .answer sup a { color: var(--accent); font-weight: 600; text-decoration: none; padding: 0 2px; }
+  .cites { margin-top: 20px; display: grid; gap: 10px; }
+  .cite { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; font-size: 14px; color: var(--muted); }
+  .cite:target, .cite.flash { border-color: var(--accent); }
+  .cite b { color: var(--text); }
+  .status { color: var(--muted); font-size: 14px; min-height: 22px; margin-top: 10px; }
+  @media (max-width: 760px) { main { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Ask a document. Check every citation.<small data-mode></small></h1>
+  <section class="panel" aria-labelledby="lib">
+    <h2 id="lib">Documents</h2>
+    <label class="drop" data-drop>Drop a PDF, DOCX or text file, or click to choose
+      <input type="file" accept=".pdf,.docx,.txt,.md" hidden data-file>
+    </label>
+    <p class="status" data-upload-status role="status"></p>
+    <ul data-docs></ul>
+  </section>
+  <section class="panel" aria-labelledby="q">
+    <h2 id="q">Question</h2>
+    <form class="ask" data-ask>
+      <input type="text" name="question" placeholder="What does the document say about…" minlength="3" required aria-label="Question">
+      <button class="primary" type="submit">Ask</button>
+    </form>
+    <p class="status" data-ask-status role="status"></p>
+    <div class="answer" data-answer></div>
+    <div class="cites" data-cites></div>
+  </section>
+</main>
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+async function refresh() {
+  const docs = await (await fetch('documents')).json();
+  $('[data-docs]').innerHTML = docs.length
+    ? docs.map((d) => `<li><span>${esc(d.title)}</span><button data-del="${d.id}" aria-label="Remove ${esc(d.title)}">Remove</button></li>`).join('')
+    : '<li>No documents yet.</li>';
+}
+
+async function upload(file) {
+  const status = $('[data-upload-status]');
+  status.textContent = `Reading ${file.name}…`;
+  const body = new FormData(); body.append('file', file);
+  const res = await fetch('documents', { method: 'POST', body });
+  const out = await res.json().catch(() => ({}));
+  status.textContent = res.ok ? `Added ${file.name}: ${out.chunks} passages.` : (out.detail || 'Upload failed.');
+  refresh();
+}
+
+const drop = $('[data-drop]');
+$('[data-file]').addEventListener('change', (e) => e.target.files[0] && upload(e.target.files[0]));
+['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, () => drop.classList.remove('over')));
+drop.addEventListener('drop', (e) => { e.preventDefault(); e.dataTransfer.files[0] && upload(e.dataTransfer.files[0]); });
+
+$('[data-docs]').addEventListener('click', async (e) => {
+  const id = e.target.dataset.del; if (!id) return;
+  await fetch(`documents/${id}`, { method: 'DELETE' }); refresh();
+});
+
+$('[data-ask]').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const question = new FormData(e.target).get('question');
+  $('[data-ask-status]').textContent = 'Searching the documents…';
+  const res = await fetch('ask', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ question }) });
+  const out = await res.json();
+  if (!res.ok) { $('[data-ask-status]').textContent = 'Could not answer that.'; return; }
+  $('[data-ask-status]').textContent = `${out.passages_considered} passages considered.`;
+  $('[data-answer]').innerHTML = esc(out.answer).replace(/\[(\d+)\]/g, '<sup><a href="#cite-$1">[$1]</a></sup>');
+  $('[data-cites]').innerHTML = out.citations.map((c) => `<div class="cite" id="cite-${c.marker}"><b>[${c.marker}] ${esc(c.document_title)}</b>, passage ${c.chunk_index + 1}<br>${esc(c.excerpt)}…</div>`).join('');
+});
+
+fetch('health').then((r) => r.json()).then((h) => {
+  $('[data-mode]').textContent = h.mode === 'local' ? 'Local mode: keyword-hashed search, answers quoted from the passages' : 'Hosted models: Voyage embeddings, Claude answers';
+});
+refresh();
+</script>
+</body>
+</html>
