@@ -66,3 +66,9 @@ def test_sentences_repeated_by_chunk_overlap_are_quoted_once():
     same = "Invoices are due within 30 days of issue."
     out = ExtractiveAnswerer().answer("When are invoices due?", [_passage(0, same), _passage(1, same)])
     assert out.text.count(same) == 1
+
+
+def test_a_chunk_that_starts_inside_a_code_block_skips_the_code():
+    text = "0/ask \\\n  -H 'Content-Type: application/json'\n```\n\nThe API answers in under a second for small files."
+    out = ExtractiveAnswerer().answer("How fast does the API answer?", [_passage(0, text)])
+    assert out.text == "The API answers in under a second for small files. [1]"

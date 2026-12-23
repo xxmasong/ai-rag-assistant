@@ -25,11 +25,14 @@ from app.services.types import Retrieved
 _WORD = re.compile(r"[a-z0-9]+(?:[.'-][a-z0-9]+)*")
 _SENTENCE = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9\"'(])")
 _FENCE = re.compile(r"```.*?(```|$)", re.S)
-_NOT_PROSE = re.compile(r"^\s*(#|\||[-*+]\s*$|>|\$|curl\b|[{}\[\]])")
+_NOT_PROSE = re.compile(r"^\s*(#|\||[-*+]\s*$|>|\$|curl\b|[{}\[\]]|-[A-Za-z]\b)|\\\s*$")
 
 
 def sentences(text: str) -> list[str]:
     """Prose sentences only: code blocks, headings and table rows are skipped."""
+    # A chunk can start inside a code block; an odd fence count means it did.
+    if text.count("```") % 2:
+        text = text.split("```", 1)[1]
     out = []
     for block in re.split(r"\n\s*\n", _FENCE.sub("\n\n", text)):
         lines = [line for line in block.splitlines() if not _NOT_PROSE.match(line)]
