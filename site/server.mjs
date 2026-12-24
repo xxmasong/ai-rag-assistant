@@ -222,10 +222,35 @@ async function loginPage(message = '', next = '/') {
     .replace('{{hint}}', env.SITE_DEMO_HINT ? `<p class="login-hint">${escape(env.SITE_DEMO_HINT)}</p>` : '');
 }
 
-// Added to every app page once signed in: the install manifest and a sign-out chip.
+// Added to every app page once signed in: the install manifest and a small
+// account chip. Collapsed it is a 36px dot at the bottom-left corner; a tap,
+// hover or keyboard focus opens "Demo session · Sign out" next to it.
 const APP_HEAD = '<link rel="manifest" href="/manifest.webmanifest"><link rel="stylesheet" href="/site/account.css">';
-const APP_BODY = (name) =>
-  `<form class="site-account" method="post" action="/logout"><span>${name}</span><button type="submit">Sign out</button></form><script src="/site/register-sw.js" defer></script>`;
+const escapeHtml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const APP_BODY = (name) => {
+  const label = name === DEMO_USER ? 'Demo session' : `Signed in as ${escapeHtml(name)}`;
+  return (
+    `<div class="site-account" data-site-account>` +
+    `<button type="button" class="site-account-chip" aria-expanded="false" aria-controls="site-account-panel" aria-label="${label}: account menu">` +
+    `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="8.5" r="3.6" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M5 19.5c1.2-3.3 3.8-5 7-5s5.8 1.7 7 5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>` +
+    `</button>` +
+    `<form id="site-account-panel" class="site-account-panel" method="post" action="/logout">` +
+    `<span class="site-account-name">${label}</span><span class="site-account-sep" aria-hidden="true">·</span>` +
+    `<button type="submit" class="site-account-out">Sign out</button></form></div>` +
+    `<script src="/site/account.js" defer></script><script src="/site/register-sw.js" defer></script>`
+  );
+};
+// Opens and closes the chip on tap (touch browsers do not focus buttons on tap).
+const ACCOUNT_JS = `(function () {
+  var box = document.querySelector('[data-site-account]');
+  if (!box) return;
+  var chip = box.querySelector('.site-account-chip');
+  var set = function (open) { box.classList.toggle('is-open', open); chip.setAttribute('aria-expanded', String(open)); };
+  chip.addEventListener('click', function (e) { e.stopPropagation(); set(!box.classList.contains('is-open')); });
+  document.addEventListener('click', function (e) { if (!box.contains(e.target)) set(false); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && box.classList.contains('is-open')) { set(false); chip.focus(); } });
+})();
+`;
 
 // ---- proxy ----------------------------------------------------------------
 
@@ -288,6 +313,9 @@ async function handle(req, res) {
   if (path === '/healthz') return send(res, 200, 'ok', { 'content-type': 'text/plain' });
 
   // Public files: landing styles, icons, manifest, service worker, offline page.
+  if (path === '/site/account.js') {
+    return send(res, 200, ACCOUNT_JS, { 'content-type': TYPES['.js'], 'cache-control': 'public, max-age=3600' });
+  }
   if (path.startsWith('/site/')) {
     if (await serveFile(res, PUBLIC_DIR, path.slice(6), { cache: 'public, max-age=3600' })) return;
     return send(res, 404, 'Not found');
