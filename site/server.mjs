@@ -14,9 +14,14 @@ const PORT = Number(env.SITE_PORT || 5100);
 const HOST = env.SITE_HOST || '0.0.0.0';
 const UPSTREAM = env.SITE_UPSTREAM ? new URL(env.SITE_UPSTREAM) : null;
 const STATIC_DIR = env.SITE_STATIC_DIR || null;
+// When the app has its own sign-in elsewhere, /login just sends people there.
+const SIGNIN_URL = env.SITE_SIGNIN_URL || null;
 const SECRET = env.SITE_SECRET || randomBytes(32).toString('hex');
 const SESSION_HOURS = Number(env.SITE_SESSION_HOURS || 12);
 const COOKIE = 'site_session';
+// One-click demo: /demo signs visitors in as this account, server-side, so no
+// password ever reaches the browser. Only works when the account is in SITE_USERS.
+const DEMO_USER = env.SITE_DEMO_USER || 'demo';
 const PUBLIC_DIR = join(here, 'public');
 
 // SITE_USERS = "name:salt:hash,name2:salt:hash" (scrypt, 64-byte key, hex)
@@ -28,11 +33,11 @@ const users = new Map(
     .map(([name, salt, hash]) => [name, { salt, hash }]),
 );
 
-if (!UPSTREAM && !STATIC_DIR) {
-  console.error('Set SITE_UPSTREAM or SITE_STATIC_DIR');
+if (!UPSTREAM && !STATIC_DIR && !SIGNIN_URL) {
+  console.error('Set SITE_UPSTREAM, SITE_STATIC_DIR or SITE_SIGNIN_URL');
   process.exit(1);
 }
-if (users.size === 0) console.warn('No SITE_USERS set: nobody can sign in');
+if (users.size === 0 && !SIGNIN_URL) console.warn('No SITE_USERS set: nobody can sign in');
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -134,6 +139,26 @@ function tooManyAttempts(ip) {
   return recent.length >= 10;
 }
 const noteFailure = (ip) => attempts.get(ip)?.push(Date.now());
+
+// One-click demo sign-ins: per address, 20 per 15 minutes.
+const demoHits = new Map();
+function tooManyDemos(ip) {
+  const now = Date.now();
+  const recent = (demoHits.get(ip) || []).filter((t) => now - t < 15 * 60e3);
+  if (recent.length >= 20) {
+    demoHits.set(ip, recent);
+    return true;
+  }
+  recent.push(now);
+  demoHits.set(ip, recent);
+  return false;
+}
+setInterval(() => {
+  const now = Date.now();
+  for (const map of [attempts, demoHits]) {
+    for (const [ip, list] of map) if (!list.some((t) => now - t < 15 * 60e3)) map.delete(ip);
+  }
+}, 15 * 60e3).unref();
 const clientIp = (req) =>
   String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '')
     .split(',')[0]
@@ -192,7 +217,8 @@ async function loginPage(message = '', next = '/') {
   const escape = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   return loginTemplate
     .replace('{{message}}', message ? `<p class="login-error" role="alert">${escape(message)}</p>` : '')
-    .replace('{{next}}', escape(next))
+    .replaceAll('{{next-url}}', encodeURIComponent(next))
+    .replaceAll('{{next}}', escape(next))
     .replace('{{hint}}', env.SITE_DEMO_HINT ? `<p class="login-hint">${escape(env.SITE_DEMO_HINT)}</p>` : '');
 }
 
@@ -270,6 +296,8 @@ async function handle(req, res) {
     if (await serveFile(res, PUBLIC_DIR, path)) return;
   }
 
+  if (SIGNIN_URL && path === '/login') return redirect(res, SIGNIN_URL);
+
   if (path === '/login') {
     const next = safeNext(url.searchParams.get('next'));
     if (req.method === 'GET') {
@@ -303,6 +331,26 @@ async function handle(req, res) {
     return send(res, 405, 'Method not allowed', { allow: 'GET, POST' });
   }
 
+  // One click into the live demo, no typing. GET so any link works; it only
+  // ever signs in as the demo account, so a forged link cannot do more than that.
+  if (path === '/demo') {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed', { allow: 'GET' });
+    const next = safeNext(url.searchParams.get('next'));
+    if (session) return redirect(res, next, { 'cache-control': 'no-store' });
+    if (!users.has(DEMO_USER)) return redirect(res, `/login?next=${encodeURIComponent(next)}`);
+    if (tooManyDemos(clientIp(req))) {
+      return send(res, 429, await loginPage('Too many demo sign-ins from your network. Try again in 15 minutes.', next), {
+        'content-type': TYPES['.html'],
+        'cache-control': 'no-store',
+        'retry-after': '900',
+      });
+    }
+    return redirect(res, next, {
+      'set-cookie': sessionCookie(req, makeSession(DEMO_USER), SESSION_HOURS * 3600),
+      'cache-control': 'no-store',
+    });
+  }
+
   if (path === '/logout') {
     if (req.method !== 'POST') return send(res, 405, 'Method not allowed', { allow: 'POST' });
     return redirect(res, '/', { 'set-cookie': sessionCookie(req, '', 0) });
@@ -318,6 +366,7 @@ async function handle(req, res) {
   }
 
   if (UPSTREAM) return proxy(req, res, session);
+  if (!STATIC_DIR) return send(res, 404, 'Not found');
 
   // Static app: inject the same head and body additions into its HTML.
   const clean = path.endsWith('/') ? `${path}index.html` : path;

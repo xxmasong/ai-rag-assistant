@@ -25,11 +25,12 @@
   <form class="login-card" method="post" action="/login">
     <h1>Sign in to Document Q&amp;A</h1>
     {{message}}
+    <a class="btn btn-primary btn-lg" href="/demo?next={{next-url}}">Try the live demo</a>
+    <p class="login-or">or use your own account</p>
     <input type="hidden" name="next" value="{{next}}">
-    <label>Username<input name="username" autocomplete="username" required autofocus></label>
+    <label>Username<input name="username" autocomplete="username" required></label>
     <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
-    <button class="btn btn-primary btn-lg" type="submit">Sign in</button>
-    {{hint}}
+    <button class="btn btn-ghost btn-lg" type="submit">Sign in</button>
   </form>
   <a class="login-back" href="/">← Back to Document Q&amp;A</a>
 </main>
