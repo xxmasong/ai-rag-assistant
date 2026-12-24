@@ -265,8 +265,10 @@ const ACCOUNT_JS = `(function () {
   };
   vv.addEventListener('resize', place);
   vv.addEventListener('scroll', place);
+  addEventListener('resize', place);
+  addEventListener('scroll', place, { passive: true });
   addEventListener('load', place);
-  place();
+  [0, 800, 2500].forEach(function (ms) { setTimeout(place, ms); });
 })();
 `;
 const ACCOUNT_VERSION = createHash('sha256')
