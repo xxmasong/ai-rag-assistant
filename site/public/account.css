@@ -1,32 +1,34 @@
-/* Account chip added over the app: a 36px dot at the bottom-left that opens into "Demo session · Sign out". */
+/* Account tab added over the app. Collapsed it is a 14px tab on the left edge, inside the page gutter,
+   so it never sits on app text or buttons. A tap, hover or keyboard focus slides out "Demo session · Sign out". */
 .site-account { --sa-bg: hsl(265 26% 11%); --sa-text: hsl(265 18% 93%); --sa-line: hsl(265 21% 20%); --sa-accent: hsl(275 70% 64%); --sa-on: hsl(275 50% 9%); --sa-shadow: 0 6px 20px rgba(0,0,0,.35);
-  position: fixed; z-index: 2147483000; left: calc(8px + env(safe-area-inset-left, 0px)); bottom: calc(8px + env(safe-area-inset-bottom, 0px));
-  display: flex; align-items: center; box-sizing: border-box; height: 36px; padding: 0; border-radius: 999px;
-  background: var(--sa-bg); color: var(--sa-text); border: 1px solid var(--sa-line); box-shadow: var(--sa-shadow);
-  font: 500 13px/1 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: 0; text-transform: none; opacity: .88;
-  transition: opacity .2s ease, box-shadow .2s ease; }
+  position: fixed; z-index: 2147483000; left: env(safe-area-inset-left, 0px); bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  display: flex; align-items: center; box-sizing: border-box; height: 44px; margin: 0; padding: 0;
+  border-radius: 0 12px 12px 0; background: var(--sa-bg); color: var(--sa-text); border: 1px solid var(--sa-line); border-left: 0; box-shadow: var(--sa-shadow);
+  font: 500 13px/1 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: 0; text-transform: none; text-align: left; }
 @media (prefers-color-scheme: light) {
   .site-account { --sa-bg: hsl(265 36% 99%); --sa-text: hsl(265 28% 11%); --sa-line: hsl(265 18% 85%); --sa-accent: hsl(275 70% 42%); --sa-on: #ffffff; --sa-shadow: 0 6px 20px rgba(0,0,0,.14); }
 }
 .site-account *, .site-account *::before, .site-account *::after { box-sizing: border-box; text-decoration: none; }
-.site-account .site-account-chip { position: relative; display: grid; place-items: center; width: 34px; height: 34px; margin: 0; padding: 0; border: 0; border-radius: 999px; background: transparent; color: inherit; cursor: pointer; }
-.site-account .site-account-chip::after { content: ""; position: absolute; inset: 0; border-radius: 999px; }
-@media (pointer: coarse) { .site-account .site-account-chip::after { inset: -5px; } }
-.site-account .site-account-chip svg { display: block; }
-.site-account .site-account-panel { display: none; align-items: center; gap: 8px; margin: 0; padding: 0 3px 0 2px; white-space: nowrap; }
+.site-account .site-account-chip { position: relative; display: grid; place-items: center; width: 14px; height: 42px; margin: 0; padding: 0; border: 0; border-radius: 0 12px 12px 0; background: transparent; color: inherit; cursor: pointer; }
+.site-account .site-account-chip::before { content: ""; width: 3px; height: 18px; border-radius: 3px; background: var(--sa-accent); }
+.site-account .site-account-chip svg { display: none; }
+.site-account .site-account-panel { display: none; align-items: center; gap: 8px; margin: 0; padding: 0 6px 0 0; white-space: nowrap; }
 .site-account .site-account-sep { opacity: .55; }
-.site-account .site-account-out { min-height: 28px; margin: 0; padding: 0 12px; border-radius: 999px; border: 0; background: var(--sa-accent); color: var(--sa-on); font: 600 13px/1 system-ui, -apple-system, "Segoe UI", sans-serif; cursor: pointer; }
-@media (pointer: coarse) { .site-account .site-account-out { position: relative; } .site-account .site-account-out::after { content: ""; position: absolute; inset: -8px -4px; } }
-.site-account.is-open, .site-account:has(:focus-visible) { opacity: 1; }
+.site-account .site-account-out { min-height: 32px; margin: 0; padding: 0 14px; border-radius: 999px; border: 0; background: var(--sa-accent); color: var(--sa-on); font: 600 13px/1 system-ui, -apple-system, "Segoe UI", sans-serif; cursor: pointer; }
+.site-account.is-open .site-account-chip, .site-account:has(:focus-visible) .site-account-chip { width: 40px; }
+.site-account.is-open .site-account-chip::before, .site-account:has(:focus-visible) .site-account-chip::before { display: none; }
+.site-account.is-open .site-account-chip svg, .site-account:has(:focus-visible) .site-account-chip svg { display: block; }
 .site-account.is-open .site-account-panel, .site-account:has(:focus-visible) .site-account-panel { display: flex; }
 @media (hover: hover) {
-  .site-account:hover { opacity: 1; }
+  .site-account:hover .site-account-chip { width: 40px; }
+  .site-account:hover .site-account-chip::before { display: none; }
+  .site-account:hover .site-account-chip svg { display: block; }
   .site-account:hover .site-account-panel { display: flex; }
 }
+@media (pointer: coarse) { .site-account .site-account-out { min-height: 36px; } }
 .site-account .site-account-chip:focus-visible, .site-account .site-account-out:focus-visible { outline: 2px solid var(--sa-accent); outline-offset: 2px; }
 @media (prefers-reduced-motion: no-preference) {
   .site-account .site-account-panel { animation: site-account-in .18s ease both; }
-  @keyframes site-account-in { from { opacity: 0; transform: translateX(-4px); } to { opacity: 1; transform: none; } }
+  @keyframes site-account-in { from { opacity: 0; transform: translateX(-6px); } to { opacity: 1; transform: none; } }
 }
-@media (prefers-reduced-motion: reduce) { .site-account { transition: none; } }
 @media print { .site-account { display: none; } }

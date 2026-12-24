@@ -223,8 +223,8 @@ async function loginPage(message = '', next = '/') {
 }
 
 // Added to every app page once signed in: the install manifest and a small
-// account chip. Collapsed it is a 36px dot at the bottom-left corner; a tap,
-// hover or keyboard focus opens "Demo session · Sign out" next to it.
+// account tab. Collapsed it is a 14px tab on the left edge, inside the page
+// gutter; a tap, hover or keyboard focus slides out "Demo session · Sign out".
 // The chip's files carry a content version so caches pick up changes at once.
 const APP_HEAD = () => `<link rel="manifest" href="/manifest.webmanifest"><link rel="stylesheet" href="/site/account.css?v=${ACCOUNT_VERSION}">`;
 const escapeHtml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -241,7 +241,7 @@ const APP_BODY = (name) => {
     `<script src="/site/account.js?v=${ACCOUNT_VERSION}" defer></script><script src="/site/register-sw.js" defer></script>`
   );
 };
-// Opens and closes the chip on tap (touch browsers do not focus buttons on tap).
+// Opens and closes the tab on tap (touch browsers do not focus buttons on tap).
 const ACCOUNT_JS = `(function () {
   var box = document.querySelector('[data-site-account]');
   if (!box) return;
