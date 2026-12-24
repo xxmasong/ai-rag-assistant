@@ -250,6 +250,23 @@ const ACCOUNT_JS = `(function () {
   chip.addEventListener('click', function (e) { e.stopPropagation(); set(!box.classList.contains('is-open')); });
   document.addEventListener('click', function (e) { if (!box.contains(e.target)) set(false); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && box.classList.contains('is-open')) { set(false); chip.focus(); } });
+  // If the app is wider than the phone, the layout viewport grows past the
+  // screen and a fixed tab would sit below it; keep it on the visible part.
+  var vv = window.visualViewport;
+  if (!vv) return;
+  var place = function () {
+    box.style.transform = '';
+    if (vv.scale > 1.01) return;
+    var r = box.getBoundingClientRect();
+    var gap = parseFloat(getComputedStyle(box).bottom) || 0;
+    var dy = vv.offsetTop + vv.height - gap - r.bottom;
+    var dx = vv.offsetLeft;
+    if (Math.abs(dy) > 1 || dx > 1) box.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+  };
+  vv.addEventListener('resize', place);
+  vv.addEventListener('scroll', place);
+  addEventListener('load', place);
+  place();
 })();
 `;
 const ACCOUNT_VERSION = createHash('sha256')
