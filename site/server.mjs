@@ -3,7 +3,7 @@
 // No dependencies: Node 20+ only.
 import { createServer, request as httpRequest } from 'node:http';
 import { connect } from 'node:net';
-import { createHmac, scryptSync, timingSafeEqual, randomBytes } from 'node:crypto';
+import { createHash, createHmac, scryptSync, timingSafeEqual, randomBytes } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -225,7 +225,8 @@ async function loginPage(message = '', next = '/') {
 // Added to every app page once signed in: the install manifest and a small
 // account chip. Collapsed it is a 36px dot at the bottom-left corner; a tap,
 // hover or keyboard focus opens "Demo session · Sign out" next to it.
-const APP_HEAD = '<link rel="manifest" href="/manifest.webmanifest"><link rel="stylesheet" href="/site/account.css">';
+// The chip's files carry a content version so caches pick up changes at once.
+const APP_HEAD = () => `<link rel="manifest" href="/manifest.webmanifest"><link rel="stylesheet" href="/site/account.css?v=${ACCOUNT_VERSION}">`;
 const escapeHtml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const APP_BODY = (name) => {
   const label = name === DEMO_USER ? 'Demo session' : `Signed in as ${escapeHtml(name)}`;
@@ -237,7 +238,7 @@ const APP_BODY = (name) => {
     `<form id="site-account-panel" class="site-account-panel" method="post" action="/logout">` +
     `<span class="site-account-name">${label}</span><span class="site-account-sep" aria-hidden="true">·</span>` +
     `<button type="submit" class="site-account-out">Sign out</button></form></div>` +
-    `<script src="/site/account.js" defer></script><script src="/site/register-sw.js" defer></script>`
+    `<script src="/site/account.js?v=${ACCOUNT_VERSION}" defer></script><script src="/site/register-sw.js" defer></script>`
   );
 };
 // Opens and closes the chip on tap (touch browsers do not focus buttons on tap).
@@ -251,6 +252,11 @@ const ACCOUNT_JS = `(function () {
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && box.classList.contains('is-open')) { set(false); chip.focus(); } });
 })();
 `;
+const ACCOUNT_VERSION = createHash('sha256')
+  .update(ACCOUNT_JS)
+  .update(await readFile(join(PUBLIC_DIR, 'account.css')).catch(() => ''))
+  .digest('hex')
+  .slice(0, 10);
 
 // ---- proxy ----------------------------------------------------------------
 
@@ -287,7 +293,7 @@ function proxy(req, res, session) {
       up.on('end', () => {
         const html = Buffer.concat(chunks)
           .toString()
-          .replace(/<\/head>/i, `${APP_HEAD}</head>`)
+          .replace(/<\/head>/i, `${APP_HEAD()}</head>`)
           .replace(/<\/body>(?![\s\S]*<\/body>)/i, `${APP_BODY(session.name)}</body>`);
         const headers = { ...up.headers };
         delete headers['content-length'];
@@ -403,7 +409,7 @@ async function handle(req, res) {
     if (file.startsWith(STATIC_DIR)) {
       try {
         const html = (await readFile(file, 'utf8'))
-          .replace(/<\/head>/i, `${APP_HEAD}</head>`)
+          .replace(/<\/head>/i, `${APP_HEAD()}</head>`)
           .replace(/<\/body>(?![\s\S]*<\/body>)/i, `${APP_BODY(session.name)}</body>`);
         return send(res, 200, html, { 'content-type': TYPES['.html'], 'cache-control': 'no-cache' });
       } catch {
